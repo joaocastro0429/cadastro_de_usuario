@@ -1,0 +1,69 @@
+package br.com.joaocastro.usuario.controllers;
+
+import br.com.joaocastro.usuario.business.UsuarioService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import br.com.joaocastro.usuario.controllers.dto.UsuarioDTO;
+import br.com.joaocastro.usuario.infra.entity.Usuario;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import br.com.joaocastro.usuario.infra.security.security.JwtUtil;
+
+
+
+@RestController
+@RequestMapping("/usuario")
+@RequiredArgsConstructor
+@Tag(name = "Usuários")
+public class UsuarioController {
+    private final UsuarioService userService;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
+
+    @PostMapping
+    @Operation(summary = "Cadastrar usuário")
+    public ResponseEntity<Usuario> salvaUsuario(@RequestBody Usuario usuario) {
+        return ResponseEntity.ok(userService.salvarUsuario(usuario));
+    }
+
+    @PostMapping("/login")
+    @Operation(summary = "Autenticar e gerar token JWT")
+    public String login(@RequestBody UsuarioDTO usuarioDTO){
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(usuarioDTO.getEmail(),
+                        usuarioDTO.getSenha())
+        );
+        return "Bearer " + jwtUtil.generateToken(authentication.getName());
+    }
+
+
+    @GetMapping("/{email}")
+    @Operation(summary = "Buscar usuário por e-mail")
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<Usuario> buscarUsuarioPorEmail(@RequestParam("email") String email){
+        return ResponseEntity.ok(userService.buscarUsuarioPorEmail(email));
+    }
+
+    @DeleteMapping("/{email}")
+    @Operation(summary = "Excluir usuário por e-mail")
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<Void> deletaUsuarioPorEmail(@RequestParam String email){
+        userService.deletarUsuarioPorEmail(email);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/{email}")
+    @Operation(summary = "Atualizar usuário por e-mail")
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<Usuario> atualizarUsuarioPorEmail(
+            @PathVariable("email") String email, @RequestBody UsuarioDTO usuarioDTO) {
+        return ResponseEntity.ok(userService.atualizarUsuarioPorEmail(email, usuarioDTO));
+    }
+
+
+}
