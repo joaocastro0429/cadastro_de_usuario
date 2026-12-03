@@ -66,7 +66,7 @@ public class UsuarioController {
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Usuario> atualizarUsuarioPorEmail(
             @PathVariable("email") String email,
-            @RequestBody UsuarioDTO usuarioDTO,
+            @Valid @RequestBody UsuarioDTO usuarioDTO,
             Authentication authentication) {
         validarAcessoAoProprioUsuario(email, authentication);
         return ResponseEntity.ok(userService.atualizarUsuarioPorEmail(email, usuarioDTO));
