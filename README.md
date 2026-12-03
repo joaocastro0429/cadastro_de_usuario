@@ -1,31 +1,28 @@
 # API de Cadastro de Usuários
 
-API REST desenvolvida com Java 17 e Spring Boot para cadastro, autenticação e gerenciamento de usuários. O projeto utiliza PostgreSQL, Spring Data JPA, Spring Security e tokens JWT.
+API REST desenvolvida com Java 17 e Spring Boot para cadastro, autenticação e gerenciamento de usuários, usando PostgreSQL, Spring Data JPA, Spring Security e JWT.
 
 ## Tecnologias
 
-- Java 17
-- Spring Boot
-- Maven
-- Spring Web MVC
-- Spring Data JPA / Hibernate
+- Java 17 e Spring Boot
+- Spring Web MVC, Spring Data JPA e Hibernate
 - PostgreSQL
-- Spring Security
-- JWT (Auth0 java-jwt)
+- Spring Security e Auth0 java-jwt
+- Bean Validation
 - Springdoc OpenAPI / Swagger UI
-- JUnit 5 e Spring Boot Test
+- Maven e JUnit 5
 
 ## Funcionalidades
 
-- Cadastro de usuários
-- Autenticação por e-mail e senha
-- Geração de token JWT
-- Busca de usuário por e-mail
-- Atualização de dados do usuário
-- Exclusão de usuário
-- Cadastro associado a endereços e telefones (conforme o modelo de entidades)
+- Cadastro de usuários com senha codificada usando BCrypt
+- Login por e-mail e senha, com emissão de token JWT
+- Consulta, atualização e exclusão de cadastro
+- Validação dos dados de entrada
+- Acesso restrito ao próprio cadastro: o e-mail informado na rota deve corresponder ao usuário autenticado
+- Tratamento padronizado de erros
+- Documentação interativa pelo Swagger
 
-As senhas são codificadas com BCrypt antes de serem persistidas e não são incluídas nas respostas JSON da API.
+A senha não é incluída nas respostas JSON.
 
 ## Pré-requisitos
 
@@ -35,80 +32,71 @@ As senhas são codificadas com BCrypt antes de serem persistidas e não são inc
 
 ## Configuração
 
-A aplicação lê as configurações do banco de dados por variáveis de ambiente. Os valores abaixo são os padrões locais definidos em `application.properties`:
+A aplicação lê as configurações por variáveis de ambiente. Os valores padrão estão em `src/main/resources/application.properties`.
 
-| Variável | Finalidade | Padrão local |
-| --- | --- | --- |
+| Variável | Finalidade | Padrão |
+|---|---|---|
 | `DB_URL` | URL JDBC do PostgreSQL | `jdbc:postgresql://localhost:5432/usuarios` |
 | `DB_USERNAME` | Usuário do banco | `postgres` |
 | `DB_PASSWORD` | Senha do banco | vazio |
-| `DDL_AUTO` | Estratégia de atualização do schema | `update` |
+| `JWT_SECRET` | Segredo de assinatura JWT | vazio (chave temporária em memória) |
+| `DDL_AUTO` | Estratégia de schema | `update` |
 | `SHOW_SQL` | Exibir SQL no log | `false` |
-| `JWT_SECRET` | Segredo usado para assinar tokens JWT | vazio (chave temporária gerada ao iniciar) |
 
-Configure `DB_PASSWORD` com a senha do seu PostgreSQL antes de iniciar a aplicação. Para ambientes persistentes ou produção, configure também `JWT_SECRET` com um segredo forte de pelo menos 32 bytes. Se o segredo não for configurado, a aplicação gera uma chave temporária em memória e os tokens deixam de ser válidos após reiniciar o serviço.
+Configure `DB_PASSWORD` conforme seu PostgreSQL. Para ambientes persistentes, defina `JWT_SECRET` com uma chave aleatória forte de pelo menos 32 bytes. Sem essa variável, uma chave temporária é gerada a cada inicialização e tokens anteriores deixam de funcionar após reiniciar a aplicação.
 
-Não versione senhas, tokens ou segredos reais. O arquivo `.env.example` contém apenas nomes e valores ilustrativos; configure as variáveis no ambiente em que a aplicação será executada.
-
-## Executar a aplicação
-
-No Linux/macOS:
+Linux/macOS:
 
 ```bash
 export DB_URL="jdbc:postgresql://localhost:5432/usuarios"
 export DB_USERNAME="postgres"
-export DB_PASSWORD="sua_senha"
-export JWT_SECRET="substitua-por-um-segredo-forte-com-pelo-menos-32-bytes"
+export DB_PASSWORD="sua_senha_local"
+export JWT_SECRET="substitua-por-uma-chave-aleatoria-com-pelo-menos-32-bytes"
 ./mvnw spring-boot:run
 ```
 
-No Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 $env:DB_URL="jdbc:postgresql://localhost:5432/usuarios"
 $env:DB_USERNAME="postgres"
-$env:DB_PASSWORD="sua_senha"
-$env:JWT_SECRET="substitua-por-um-segredo-forte-com-pelo-menos-32-bytes"
+$env:DB_PASSWORD="sua_senha_local"
+$env:JWT_SECRET="substitua-por-uma-chave-aleatoria-com-pelo-menos-32-bytes"
 .\mvnw.cmd spring-boot:run
 ```
 
-A API ficará disponível, por padrão, em `http://localhost:8080`.
-
-## Documentação Swagger
-
-Com a aplicação em execução, acesse:
-
-- Swagger UI: http://localhost:8080/swagger-ui/index.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
+A API inicia, por padrão, em `http://localhost:8080`.
 
 ## Endpoints
 
-A rota-base dos recursos de usuário é `/usuario`.
+Base: `/usuario`
 
 | Método | Rota | Acesso | Descrição |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | POST | `/usuario` | Público | Cadastrar usuário |
 | POST | `/usuario/login` | Público | Autenticar e receber JWT |
-| GET | `/usuario/{email}` | JWT | Buscar usuário por e-mail |
-| PUT | `/usuario/{email}` | JWT | Atualizar usuário |
-| DELETE | `/usuario/{email}` | JWT | Excluir usuário |
+| GET | `/usuario/{email}` | JWT | Consultar o próprio cadastro |
+| PUT | `/usuario/{email}` | JWT | Atualizar o próprio cadastro |
+| DELETE | `/usuario/{email}` | JWT | Excluir o próprio cadastro |
 
-### Cadastrar usuário
+### Cadastro
 
 ```http
 POST /usuario
 Content-Type: application/json
 ```
 
-Exemplo de corpo:
-
 ```json
 {
   "nome": "Maria Silva",
   "email": "maria@example.com",
-  "senha": "uma-senha-forte"
+  "senha": "senha-forte-123",
+  "endereco": [],
+  "telefone": []
 }
 ```
+
+Sucesso: `201 Created`.
 
 ### Login
 
@@ -117,32 +105,39 @@ POST /usuario/login
 Content-Type: application/json
 ```
 
-Exemplo de corpo:
-
 ```json
 {
   "email": "maria@example.com",
-  "senha": "uma-senha-forte"
+  "senha": "senha-forte-123"
 }
 ```
 
-A resposta contém o token JWT precedido por `Bearer `. Envie o token nas rotas protegidas usando o cabeçalho:
+A resposta contém o token no formato `Bearer <token>`.
+
+### Autenticação nas rotas protegidas
+
+Envie o token no cabeçalho:
 
 ```http
 Authorization: Bearer SEU_TOKEN
 ```
 
-### Buscar, atualizar e excluir
-
-Use o e-mail como parte do caminho, codificando caracteres especiais quando necessário:
+### Consultar usuário
 
 ```http
 GET /usuario/maria%40example.com
-PUT /usuario/maria%40example.com
-DELETE /usuario/maria%40example.com
+Authorization: Bearer SEU_TOKEN
 ```
 
-A atualização recebe um JSON com os campos que deseja alterar, por exemplo:
+### Atualizar usuário
+
+Envie apenas os campos que deseja alterar:
+
+```http
+PUT /usuario/maria%40example.com
+Authorization: Bearer SEU_TOKEN
+Content-Type: application/json
+```
 
 ```json
 {
@@ -150,23 +145,58 @@ A atualização recebe um JSON com os campos que deseja alterar, por exemplo:
 }
 ```
 
+### Excluir usuário
+
+```http
+DELETE /usuario/maria%40example.com
+Authorization: Bearer SEU_TOKEN
+```
+
+Sucesso: `204 No Content`.
+
+## Respostas de erro
+
+As respostas tratadas pela aplicação incluem timestamp, status, descrição do erro, mensagem e caminho da requisição.
+
+- `400 Bad Request`: dados de entrada inválidos
+- `401 Unauthorized`: autenticação ausente ou token inválido/expirado
+- `403 Forbidden`: tentativa de acessar cadastro de outro usuário
+- `404 Not Found`: usuário não encontrado
+- `409 Conflict`: e-mail já cadastrado
+
+## Swagger / OpenAPI
+
+Com a aplicação em execução:
+
+- Swagger UI: http://localhost:8080/swagger-ui/index.html
+- OpenAPI JSON: http://localhost:8080/v3/api-docs
+
+No Swagger, use **Authorize** para informar o token JWT.
+
 ## Testes
 
-Execute a suíte de testes com:
+Execute a suíte com:
 
 ```bash
 ./mvnw test
 ```
 
-No Windows, use `./mvnw.cmd test`. O teste de contexto atual inicializa o Spring Boot e, portanto, precisa das dependências de infraestrutura configuradas, incluindo o PostgreSQL.
+No Windows:
 
-## Observações e próximos passos
+```powershell
+.\mvnw.cmd test
+```
 
-- O projeto ainda pode evoluir com DTOs específicos para entrada e saída, validação de campos, paginação e testes automatizados de cada endpoint.
-- Para produção, prefira migrações versionadas de banco (por exemplo, Flyway ou Liquibase) em vez de depender de `ddl-auto=update`.
-- Configure HTTPS e segredos por um gerenciador de segredos no ambiente de implantação.
-- Revise as regras de autorização para garantir que usuários autenticados só possam consultar, alterar ou excluir os recursos que têm permissão para acessar.
+Há testes unitários para geração, validação, usuário associado e rejeição de token JWT. O teste de contexto da aplicação também está presente e depende da infraestrutura configurada, incluindo o PostgreSQL.
+
+## Recomendações para produção
+
+- Defina `JWT_SECRET` por variável de ambiente ou gestor de segredos; nunca versione segredos reais.
+- Use HTTPS.
+- Prefira Flyway ou Liquibase para migrações de banco em vez de depender de `ddl-auto=update`.
+- Use um usuário de banco com privilégios mínimos e configure backups.
+- Avalie DTOs de resposta específicos e paginação conforme a API crescer.
 
 ## Licença
 
-Nenhuma licença foi especificada até o momento.
+Nenhuma licença foi especificada no repositório.
