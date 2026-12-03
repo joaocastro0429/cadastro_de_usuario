@@ -1,6 +1,7 @@
 package br.com.joaocastro.usuario.controllers;
 
 import br.com.joaocastro.usuario.business.UsuarioService;
+import br.com.joaocastro.usuario.controllers.dto.LoginRequest;
 import br.com.joaocastro.usuario.controllers.dto.UsuarioDTO;
 import br.com.joaocastro.usuario.infra.entity.Usuario;
 import br.com.joaocastro.usuario.infra.security.security.JwtUtil;
@@ -34,9 +35,9 @@ public class UsuarioController {
 
     @PostMapping("/login")
     @Operation(summary = "Autenticar e gerar token JWT")
-    public String login(@RequestBody UsuarioDTO usuarioDTO) {
+    public String login(@Valid @RequestBody LoginRequest loginRequest) {
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(usuarioDTO.getEmail(), usuarioDTO.getSenha())
+                new UsernamePasswordAuthenticationToken(loginRequest.email(), loginRequest.senha())
         );
         return "Bearer " + jwtUtil.generateToken(authentication.getName());
     }
